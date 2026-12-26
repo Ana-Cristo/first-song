@@ -24,41 +24,16 @@ const messages = [
   'Curiosidade marinha: dizem que o oceano é cheio de peixes. A desenvolvedora não está interessada em nenhum deles. Seu interesse científico sempre foi bastante específico.'
 ];
 
-const EASTER_EGG_CYCLES = 15;
-const CYCLE_DURATION = 40;
 const MESSAGE_INTERVAL = 30;
 
 export function createCaptions(main) {
   const captions = document.createElement('div');
   captions.className = 'ocean-caption';
 
-  const secretButton = document.createElement('button');
-  secretButton.className = 'ocean-secret';
-  secretButton.textContent = '✧';
-  secretButton.setAttribute('aria-label', 'Um segredo do oceano');
-  secretButton.hidden = true;
-
-  const modal = document.createElement('div');
-  modal.className = 'ocean-secret-modal';
-  modal.innerHTML = `
-    <div class="ocean-secret-card">
-      <button class="ocean-secret-close" aria-label="Fechar">×</button>
-      <p>
-        Fsiu psiu gatinha... se você encontrou isso, parabéns!
-        A desenvolvedora só queria deixar registrado que fez tudo
-        isso com muito carinho. E talvez um pouquinho de segundas
-        intenções. Mas principalmente carinho hehe.
-      </p>
-      <span>♡</span>
-    </div>
-  `;
-
-  main.append(captions, secretButton, modal);
+  main.appendChild(captions);
 
   let shuffledMessages = [];
   let lastSlot = -1;
-  let currentMessage = '';
-  let secretUnlocked = false;
 
   function shuffleMessages() {
     shuffledMessages = [...messages];
@@ -83,42 +58,16 @@ export function createCaptions(main) {
         shuffleMessages();
       }
 
-      currentMessage = shuffledMessages[messageIndex];
-
       captions.classList.remove('visible');
 
+      const message = shuffledMessages[messageIndex];
+
       setTimeout(() => {
-        captions.textContent = currentMessage;
+        captions.textContent = message;
         captions.classList.add('visible');
       }, 700);
     }
-
-    if (
-      !secretUnlocked &&
-      elapsed >= EASTER_EGG_CYCLES * CYCLE_DURATION
-    ) {
-      secretUnlocked = true;
-      secretButton.hidden = false;
-
-      requestAnimationFrame(() => {
-        secretButton.classList.add('visible');
-      });
-    }
   }
-
-  secretButton.addEventListener('click', () => {
-    modal.classList.add('open');
-  });
-
-  modal.querySelector('.ocean-secret-close').addEventListener('click', () => {
-    modal.classList.remove('open');
-  });
-
-  modal.addEventListener('click', (event) => {
-    if (event.target === modal) {
-      modal.classList.remove('open');
-    }
-  });
 
   shuffleMessages();
 
