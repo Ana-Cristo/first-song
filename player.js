@@ -35,98 +35,69 @@ audio.volume = 1;
 let audioReady = false;
 let rendererReady = false;
 
-// Botão em formato de tubarão
+// Botão de início
 const startButton = document.createElement('button');
 
-startButton.setAttribute('aria-label', 'Entrar no oceano');
-
-startButton.innerHTML = `
-  <svg viewBox="0 0 260 125" aria-hidden="true">
-    <path
-      d="
-        M 12,61
-        L 42,35
-        L 39,55
-        Q 55,43 76,42
-        L 99,12
-        L 116,43
-        Q 157,34 193,45
-        L 240,58
-        L 215,66
-        L 195,69
-        Q 158,83 125,75
-        L 105,112
-        L 91,76
-        Q 61,76 40,65
-        L 42,91
-        Z
-      "
-      fill="rgba(5, 39, 57, 0.88)"
-      stroke="rgba(190, 225, 238, 0.65)"
-      stroke-width="1.2"
-      stroke-linejoin="round"
-    />
-    <circle cx="187" cy="52" r="2" fill="#d9edf3"/>
-  </svg>
-
-  <span>MERGULHAR</span>
-`;
+startButton.textContent = 'Entrar no oceano';
 
 Object.assign(startButton.style, {
   position: 'fixed',
   left: '50%',
   top: '50%',
   transform: 'translate(-50%, -50%)',
-  width: '230px',
-  height: '115px',
-  padding: '0',
-  border: 'none',
-  background: 'transparent',
-  cursor: 'pointer',
   zIndex: '10',
+  padding: '15px 34px',
+  border: '1px solid rgba(177, 220, 235, 0.42)',
+  borderRadius: '50px',
+  background: 'linear-gradient(135deg, rgba(18, 70, 91, 0.82), rgba(2, 27, 45, 0.88))',
+  color: 'rgba(235, 247, 250, 0.94)',
+  fontFamily: "Georgia, 'Times New Roman', serif",
+  fontSize: '11px',
+  fontWeight: '400',
+  letterSpacing: '3px',
+  textTransform: 'uppercase',
+  cursor: 'pointer',
+  backdropFilter: 'blur(12px)',
+  WebkitBackdropFilter: 'blur(12px)',
+  boxShadow: '0 0 18px rgba(83, 180, 211, 0.18), inset 0 0 14px rgba(143, 212, 231, 0.08)',
   opacity: '0',
   display: 'none',
-  transition: 'opacity 1.5s ease, filter 0.5s ease, transform 0.5s ease',
-  filter: 'drop-shadow(0 0 8px rgba(110, 190, 220, 0.12))'
+  animation: 'oceanPulse 3s ease-in-out infinite',
+  transition: 'opacity 1.5s ease, box-shadow 0.6s ease, border-color 0.6s ease'
 });
 
-const sharkSvg = startButton.querySelector('svg');
+// Animação do botão
+const pulseStyle = document.createElement('style');
 
-Object.assign(sharkSvg.style, {
-  width: '100%',
-  height: '100%',
-  display: 'block'
-});
+pulseStyle.textContent = `
+  @keyframes oceanPulse {
+    0%, 100% {
+      transform: translate(-50%, -50%) scale(1);
+      box-shadow:
+        0 0 14px rgba(83, 180, 211, 0.16),
+        inset 0 0 12px rgba(143, 212, 231, 0.06);
+    }
 
-const sharkText = startButton.querySelector('span');
+    50% {
+      transform: translate(-50%, -50%) scale(1.045);
+      box-shadow:
+        0 0 28px rgba(83, 180, 211, 0.34),
+        0 0 55px rgba(83, 180, 211, 0.12),
+        inset 0 0 18px rgba(143, 212, 231, 0.12);
+    }
+  }
+`;
 
-Object.assign(sharkText.style, {
-  position: 'absolute',
-  left: '52%',
-  top: '49%',
-  transform: 'translate(-50%, -50%)',
-  color: 'rgba(235, 246, 250, 0.92)',
-  fontFamily: "Georgia, 'Times New Roman', serif",
-  fontSize: '10px',
-  letterSpacing: '3px',
-  whiteSpace: 'nowrap',
-  pointerEvents: 'none'
-});
+document.head.appendChild(pulseStyle);
 
 startButton.addEventListener('mouseenter', () => {
-  startButton.style.filter =
-    'drop-shadow(0 0 16px rgba(120, 205, 235, 0.4))';
-
-  startButton.style.transform =
-    'translate(-50%, -50%) scale(1.07)';
+  startButton.style.borderColor = 'rgba(190, 232, 245, 0.8)';
+  startButton.style.boxShadow =
+    '0 0 35px rgba(83, 190, 225, 0.42), 0 0 65px rgba(83, 190, 225, 0.15)';
 });
 
 startButton.addEventListener('mouseleave', () => {
-  startButton.style.filter =
-    'drop-shadow(0 0 8px rgba(110, 190, 220, 0.12))';
-
-  startButton.style.transform =
-    'translate(-50%, -50%) scale(1)';
+  startButton.style.borderColor = 'rgba(177, 220, 235, 0.42)';
 });
 
 main.appendChild(startButton);
