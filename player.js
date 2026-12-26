@@ -1,265 +1,256 @@
 import { renderer } from './render.js';
+import { createCaptions } from './captions.js';
 
-const $ = (s) => document.querySelector(s);
-const main = $('main'),
-  canvas = $('canvas'),
-  audio = $('audio'),
-  timeline = $('#timeline'),
-  status = $('#status');
-const playButton = $('#play'),
-  mute = $('#mute'),
-  fullscreen = $('#full');
-const duration = 30;
-let draw,
-  playing = false,
-  position = 0,
-  raf = 0,
-  idle,
-  dragging = false,
-  resume = false;
-let usingSound = true,
-  anchor = 0,
-  start = 0,
-  previous = -1,
-  scale = 1,
-  late = 0;
+const canvas = document.querySelector('canvas');
+const main = document.querySelector('main');
+const status = document.querySelector('#status');
+
+const duration = 40;
+const audioStart = 90;
+const fadeDuration = 5;
+
+const targetFPS = 30;
+const frameInterval = 1000 / targetFPS;
+
+let draw = null;
+let startTime = 0;
+let lastRender = 0;
+let raf = 0;
+let started = false;
+let audioCycle = -1;
+
 const small = matchMedia('(pointer: coarse)').matches;
 
-function show() {
-  main.classList.remove('idle');
-  clearTimeout(idle);
-  if (playing && !dragging)
-    idle = setTimeout(() => {
-      if (playing && !dragging) main.classList.add('idle');
-    }, 2200);
-}
-function label(btn, text, key) {
-  btn.title = text + ' (' + key + ')';
-  btn.setAttribute('aria-label', text);
-}
-function update() {
-  playButton
-    .querySelector('path')
-    .setAttribute('d', playing ? 'M5 4h5v16H5ZM14 4h5v16h-5Z' : 'M6 3.5 21 12 6 20.5Z');
-  label(playButton, playing ? 'Pause' : position >= duration ? 'Replay' : 'Play', 'Space');
-  label(mute, audio.muted ? 'Unmute' : 'Mute', 'M');
-  mute.classList.toggle('muted', audio.muted);
-  show();
-}
-function paint(force = false) {
-  if (!draw) return;
-  const frame = Math.min(719, Math.floor(position * 24));
-  if (!force && previous === frame) return;
-  previous = frame;
-  const width = Math.min(
-    small ? 1088 : 1920,
-    Math.max(640, canvas.clientWidth * Math.max(small ? 1 : 1.3, devicePixelRatio)),
-  );
-  draw((frame + 0.265) / 24, width * scale);
-  timeline.value = position;
-  timeline.style.setProperty('--p', (position / duration) * 100 + '%');
-  $('#clock').textContent = '0:' + String(Math.floor(position)).padStart(2, '0');
-}
-function run() {
-  if (!playing) return;
-  const t = usingSound ? audio.currentTime : start + (performance.now() - anchor) / 1000;
-  if (t >= duration || (usingSound && audio.ended)) {
-    finish();
-    return;
-  }
-  // Skip missed frames rather than drifting away from the score.
-  if (!dragging && Math.floor(t * 24) > previous + 1 && previous >= 0) {
-    if (++late >= 4 && scale > 0.54) {
-      scale = Math.max(0.5, scale * 0.8);
-      late = 0;
-    }
-  }
-  position = t;
-  paint();
-  raf = requestAnimationFrame(run);
-}
-function stop() {
-  playing = false;
-  audio.pause();
-  cancelAnimationFrame(raf);
-  update();
-}
-function finish() {
-  stop();
-  position = duration;
-  paint(true);
-  update();
-}
-function silent() {
-  if (!usingSound) return;
-  audio.pause();
-  usingSound = false;
-  mute.hidden = true;
-  start = position;
-  anchor = performance.now();
-}
-function play() {
-  if (!draw || playing) return;
-  if (position >= duration - 0.005) position = 0;
-  playing = true;
-  start = position;
-  anchor = performance.now();
-  late = 0;
-  previous = -1;
-  if (usingSound) {
-    if (audio.error) silent();
-    else {
-      audio.currentTime = position;
-      audio.play().catch((e) => {
-        if (playing && e.name !== 'AbortError') silent();
-      });
-    }
-  }
-  update();
-  run();
-}
-function toggle() {
-  if (playing) stop();
-  else play();
-}
-function seek(time) {
-  if (!draw) return;
-  position = Math.max(0, Math.min(duration, time));
-  if (usingSound) audio.currentTime = position;
-  start = position;
-  anchor = performance.now();
-  paint(true);
-}
-function sound() {
-  audio.muted = !audio.muted;
-  update();
-}
-function size() {
-  const full = document.fullscreenElement || document.webkitFullscreenElement;
-  label(fullscreen, full ? 'Exit fullscreen' : 'Enter fullscreen', 'F');
-  fullscreen
-    .querySelector('path')
-    .setAttribute(
-      'd',
-      full ? 'M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5' : 'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
-    );
-  show();
-  paint(true);
-}
-async function expand() {
-  try {
-    if (document.fullscreenElement || document.webkitFullscreenElement)
-      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else await (main.requestFullscreen || main.webkitRequestFullscreen).call(main);
-  } catch {
-    show();
-  }
-}
-fullscreen.hidden = !(main.requestFullscreen || main.webkitRequestFullscreen);
-fullscreen.onclick = expand;
-document.addEventListener('fullscreenchange', size);
-document.addEventListener('webkitfullscreenchange', size);
-playButton.onclick = toggle;
-mute.onclick = sound;
-canvas.onclick = (e) => {
-  if (e.pointerType === 'touch' && main.classList.contains('idle')) {
-    show();
-    return;
-  }
-  toggle();
-};
-main.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'touch') show();
-});
-main.addEventListener('focusin', show);
-main.addEventListener('pointerup', (e) => {
-  if (e.target.closest('button')) e.target.closest('button').blur();
-});
-main.addEventListener('click', (e) => {
-  if (e.detail > 0 && e.target.closest('button')) e.target.closest('button').blur();
-});
-timeline.onpointerdown = () => {
-  dragging = true;
-  resume = playing;
-  stop();
-};
-timeline.oninput = () => seek(Number(timeline.value));
-function endSeek() {
-  if (!dragging) return;
-  dragging = false;
-  timeline.blur();
-  if (resume && position < duration) play();
-}
-window.addEventListener('pointerup', endSeek);
-window.addEventListener('pointercancel', endSeek);
-audio.addEventListener('ended', () => {
-  if (playing && usingSound) finish();
-});
-audio.addEventListener('error', silent);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && playing) stop();
-});
-window.addEventListener('resize', () => {
-  scale = 1;
-  paint(true);
-});
-window.addEventListener('keydown', (e) => {
-  if (!draw || e.altKey || e.metaKey || e.ctrlKey) return;
-  if (e.target.matches('button,a') && (e.key === 'Enter' || e.key === ' ')) return;
-  const actions = {
-    ' ': toggle,
-    k: toggle,
-    f: expand,
-    m: sound,
-    home: () => seek(0),
-    arrowleft: () => seek(position - 1),
-    arrowright: () => seek(position + 1),
-  };
-  const action = actions[e.key.toLowerCase()];
-  if (action) {
-    e.preventDefault();
-    if (e.repeat && !e.key.startsWith('Arrow')) return;
-    action();
-    show();
-  }
+// Legendas e Easter egg
+const captions = createCaptions(main);
+
+// Áudio
+const audio = new Audio(
+  new URL('./songs/oceano.mp3', import.meta.url)
+);
+
+audio.preload = 'auto';
+audio.volume = 1;
+
+let audioReady = false;
+let rendererReady = false;
+
+// Botão de início
+const startButton = document.createElement('button');
+
+startButton.textContent = 'Entrar no oceano';
+
+Object.assign(startButton.style, {
+  position: 'fixed',
+  left: '50%',
+  top: '50%',
+  transform: 'translate(-50%, -50%)',
+  zIndex: '10',
+  padding: '16px 32px',
+  border: '1px solid rgba(255,255,255,0.45)',
+  borderRadius: '40px',
+  background: 'rgba(0, 25, 42, 0.75)',
+  color: '#fff',
+  fontSize: '14px',
+  letterSpacing: '2px',
+  textTransform: 'uppercase',
+  cursor: 'pointer',
+  backdropFilter: 'blur(12px)',
+  opacity: '0',
+  transition: 'opacity 1s ease',
+  display: 'none'
 });
 
-function fail(message) {
-  stop();
-  draw = null;
+main.appendChild(startButton);
+
+function showError(message) {
+  cancelAnimationFrame(raf);
+
+  console.error(message);
+
   main.classList.remove('ready');
-  $('.controls').hidden = true;
+
   status.hidden = false;
   status.querySelector('i').hidden = true;
   status.querySelector('span').textContent = message;
 }
+
+function updateAudio(elapsed) {
+  const currentCycle = Math.floor(elapsed / duration);
+  const cycleTime = elapsed % duration;
+
+  if (currentCycle !== audioCycle) {
+    audioCycle = currentCycle;
+
+    audio.pause();
+    audio.currentTime = audioStart;
+    audio.volume = 1;
+
+    audio.play().catch((error) => {
+      console.error('Erro ao reiniciar áudio:', error);
+    });
+  }
+
+  const fadeStart = duration - fadeDuration;
+
+  if (cycleTime >= fadeStart) {
+    const progress = Math.min(
+      1,
+      (cycleTime - fadeStart) / fadeDuration
+    );
+
+    const smooth = progress * progress * (3 - 2 * progress);
+
+    audio.volume = Math.max(0, 1 - smooth);
+  } else {
+    audio.volume = 1;
+  }
+
+  if (cycleTime >= duration - 0.05) {
+    audio.volume = 0;
+    audio.pause();
+  }
+}
+
+function paint(now) {
+  if (!draw || !started) return;
+
+  if (now - lastRender < frameInterval) return;
+
+  lastRender = now;
+
+  const elapsed = (now - startTime) / 1000;
+  const time = elapsed % duration;
+
+  updateAudio(elapsed);
+  captions.update(elapsed);
+
+  const pixelRatio = window.devicePixelRatio || 1;
+  const quality = small ? 0.65 : 0.8;
+
+  const width = Math.min(
+    small ? 640 : 960,
+    Math.max(480, canvas.clientWidth * pixelRatio * quality)
+  );
+
+  try {
+    draw(time, width);
+  } catch (error) {
+    console.error(error);
+    showError('Erro durante a renderização.');
+  }
+}
+
+function animate(now) {
+  paint(now);
+  raf = requestAnimationFrame(animate);
+}
+
+function resize() {
+  lastRender = 0;
+}
+
+function startExperience() {
+  if (started || !draw) return;
+
+  started = true;
+
+  audioCycle = 0;
+  audio.currentTime = audioStart;
+  audio.volume = 1;
+
+  const audioPromise = audio.play();
+
+  startTime = performance.now();
+  lastRender = 0;
+
+  startButton.style.opacity = '0';
+
+  setTimeout(() => {
+    startButton.style.display = 'none';
+  }, 1000);
+
+  main.classList.add('ready');
+  status.hidden = true;
+
+  raf = requestAnimationFrame(animate);
+
+  audioPromise.catch((error) => {
+    console.error('Não foi possível reproduzir o áudio:', error);
+  });
+}
+
+function checkReady() {
+  if (!rendererReady || !audioReady) return;
+
+  status.hidden = true;
+
+  startButton.style.display = 'block';
+
+  requestAnimationFrame(() => {
+    startButton.style.opacity = '1';
+  });
+}
+
+function prepare() {
+  try {
+    if (!canvas || !main || !status) {
+      throw new Error('Elementos HTML não encontrados.');
+    }
+
+    renderer(canvas)
+      .then((render) => {
+        if (typeof render !== 'function') {
+          throw new Error('Renderizador inválido.');
+        }
+
+        draw = render;
+        rendererReady = true;
+
+        checkReady();
+      })
+      .catch((error) => {
+        console.error(error);
+        showError(error.message || 'Falha ao iniciar o oceano.');
+      });
+
+    audio.addEventListener('loadedmetadata', () => {
+      if (audio.duration < audioStart + duration) {
+        showError('O arquivo de áudio é muito curto.');
+        return;
+      }
+
+      audioReady = true;
+      checkReady();
+    }, { once: true });
+
+    audio.addEventListener('error', () => {
+      showError('Não foi possível carregar o áudio do oceano.');
+    });
+
+  } catch (error) {
+    console.error(error);
+    showError(error.message || 'Falha ao preparar o oceano.');
+  }
+}
+
+startButton.addEventListener('click', startExperience);
+
 canvas.addEventListener('webglcontextlost', (event) => {
   event.preventDefault();
-  fail('Graphics paused. Waiting for the GPU to reconnect.');
+  showError('Aguardando reconexão gráfica...');
 });
-canvas.addEventListener('webglcontextrestored', () => location.reload());
-try {
-  // Buffer the small, audio-only score so seeking works on static hosts without byte ranges.
-  const music = fetch('./score.mp3')
-    .then(async (response) => {
-      if (!response.ok) throw Error(response.statusText);
-      audio.src = URL.createObjectURL(await response.blob());
-    })
-    .catch(silent);
-  const [render] = await Promise.all([renderer(canvas), music]);
-  draw = render;
-  paint(true);
-  requestAnimationFrame(() => {
-    main.classList.add('ready');
-    $('.controls').hidden = false;
-    status.hidden = true;
-    update();
-    if (new URLSearchParams(location.search).get('autoplay') === '1') {
-      audio.muted = true;
-      play();
-    }
-  });
-} catch (err) {
-  console.error(err);
-  fail('The shaders could not start. Try a browser with WebGL 2 and hardware acceleration enabled.');
-}
+
+canvas.addEventListener('webglcontextrestored', () => {
+  location.reload();
+});
+
+window.addEventListener('resize', resize);
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && draw && started) {
+    lastRender = 0;
+  }
+});
+
+prepare();

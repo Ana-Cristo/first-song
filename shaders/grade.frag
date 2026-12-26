@@ -12,7 +12,8 @@ void main() {
     vec2 fringe = off * dot(off, off) * vec2(.00076, .00104);
     c.r = texture(base, p + fringe).r;
     c.b = texture(base, p - fringe * .83).b;
-    float coc = min(.0095, centre.a);
+    float dofStrength = 1. - smoothstep(18.0, 22.0, T);
+    float coc = min(.0095, centre.a) * dofStrength;
     if (coc * u.frame.y > .51) {
         vec3 val = c;
         float wt = 1.;
