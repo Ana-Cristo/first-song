@@ -53,7 +53,7 @@ async function programs(gl, constants) {
 
   await Promise.all(
     [...files].map(async (file) => {
-      const res = await fetch(new URL('./shaders/' + file, import.meta.url));
+      const res = await fetch(`${import.meta.env.BASE_URL}shaders/${file}`);
       if (!res.ok) throw Error(file + ' ' + res.status);
       sources[file] = await res.text();
     }),
